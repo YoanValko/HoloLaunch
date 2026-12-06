@@ -115,6 +115,27 @@ fun HoloButton(
     }
 }
 
+@Composable
+fun HoloSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(48.dp, 28.dp)
+            .background(
+                if (checked) Color(0xFF33B5E5) else Color(0xFF555555),
+                RoundedCornerShape(14.dp)
+            )
+            .clickable { onCheckedChange(!checked) }
+            .padding(2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .background(Color.White, RoundedCornerShape(12.dp))
+        )
+    }
+}
+
 data class AppEntry(
     val label: String,
     val packageName: String,
@@ -2288,49 +2309,50 @@ fun IcsCameraApp(onBack: () -> Unit) {
             }
         }
 
-        // Camera Controls - ICS Holo design
-        Row(
+        // Camera Controls - ICS Holo design with radial menu
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .height(200.dp)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // Change camera (swap)
+            // Radial menu is integrated into the camera preview area
+            Canvas(modifier = Modifier.size(160.dp)) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = size.width / 2f - 25.dp.toPx()
+                
+                // Draw the arc
+                val strokeWidth = 36.dp.toPx()
+                drawArc(
+                    color = Color(0x88333333),
+                    startAngle = 135f,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    style = Stroke(strokeWidth),
+                    topLeft = Offset(0f, 0f),
+                    size = size
+                )
+                
+                // Center shutter button
+                val shutter = 20.dp.toPx()
+                drawCircle(Color(0xFFCC0000), radius = shutter, center = center)
+                drawCircle(Color.White, radius = shutter * 0.6f, center = center)
+            }
+            
+            // Shutter button is the center element
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(Color(0x66333333), CircleShape)
-                    .clickable { },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "⇋", fontSize = 20.sp, color = Color.White)
-            }
-            
-            // Shutter button (red circle)
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
                     .background(Color(0xFFCC0000), CircleShape)
                     .clickable { hasTakenPhoto = true },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(60.dp)
+                        .size(28.dp)
                         .background(Color.White, CircleShape)
                 )
-            }
-            
-            // Flash toggle
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .background(Color(0x66333333), CircleShape)
-                    .clickable { },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = "⚡", fontSize = 20.sp, color = Color.White)
             }
         }
 
