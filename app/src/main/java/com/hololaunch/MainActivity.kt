@@ -627,7 +627,7 @@ fun IcsHomeScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .pointerInput(Unit) {
-                detectDragGestures { change, dragAmount ->
+                detectDragGestures { _, dragAmount ->
                     if (dragAmount.y > 20) {
                         onOpenNotificationShade()
                     }
