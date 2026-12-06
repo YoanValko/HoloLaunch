@@ -33,12 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
@@ -67,7 +61,6 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
@@ -77,7 +70,6 @@ import androidx.core.graphics.drawable.toBitmap
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.cos
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -121,6 +113,12 @@ fun HoloButton(
 
 @Composable
 fun HoloSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    var thumbOffset by remember { mutableStateOf(if (checked) 20f else 0f) }
+    
+    LaunchedEffect(checked) {
+        thumbOffset = if (checked) 20f else 0f
+    }
+    
     Box(
         modifier = Modifier
             .size(48.dp, 28.dp)
@@ -128,7 +126,15 @@ fun HoloSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
                 if (checked) Color(0xFF33B5E5) else Color(0xFF555555),
                 RoundedCornerShape(14.dp)
             )
-            .clickable { onCheckedChange(!checked) }
+            .clickable { 
+                val newValue = !checked
+                onCheckedChange(newValue)
+                if (newValue) {
+                    thumbOffset = 20f
+                } else {
+                    thumbOffset = 0f
+                }
+            }
             .padding(2.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -136,7 +142,18 @@ fun HoloSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
             modifier = Modifier
                 .size(24.dp)
                 .background(Color.White, RoundedCornerShape(12.dp))
-        )
+                .offset(x = thumbOffset.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (checked) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_ics_nav_home),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = Color(0xFF33B5E5)
+                )
+            }
+        }
     }
 }
 
@@ -251,7 +268,13 @@ fun HoloLauncherRoot() {
             AnimatedContent(
                 targetState = activeScreen,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(200))
+                    if (targetState == ActiveScreen.DRAWER) {
+                        slideInVertically(initialOffsetY = { it }, animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(200))
+                    } else if (initialState == ActiveScreen.DRAWER) {
+                        fadeIn(animationSpec = tween(200)) togetherWith slideOutVertically(targetOffsetY = { it }, animationSpec = tween(300))
+                    } else {
+                        fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(200))
+                    }
                 },
                 label = "ScreenTransition"
             ) { screen ->
@@ -987,59 +1010,29 @@ fun IcsNavigationBar(
     ) {
         // Back Button
         IconButton(onClick = onBackClick) {
-            Canvas(modifier = Modifier.size(22.dp)) {
-                val w = size.width
-                val h = size.height
-                val path = Path().apply {
-                    moveTo(w * 0.7f, h * 0.15f)
-                    lineTo(w * 0.25f, h * 0.5f)
-                    lineTo(w * 0.7f, h * 0.85f)
-                }
-                drawPath(path, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_nav_back),
+                contentDescription = "Back",
+                modifier = Modifier.size(22.dp)
+            )
         }
 
         // Home Button
         IconButton(onClick = onHomeClick) {
-            Canvas(modifier = Modifier.size(24.dp)) {
-                val w = size.width
-                val h = size.height
-                val path = Path().apply {
-                    moveTo(w * 0.5f, h * 0.15f)
-                    lineTo(w * 0.85f, h * 0.5f)
-                    lineTo(w * 0.75f, h * 0.5f)
-                    lineTo(w * 0.75f, h * 0.85f)
-                    lineTo(w * 0.25f, h * 0.85f)
-                    lineTo(w * 0.25f, h * 0.5f)
-                    lineTo(w * 0.15f, h * 0.5f)
-                    close()
-                }
-                drawPath(path, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_nav_home),
+                contentDescription = "Home",
+                modifier = Modifier.size(22.dp)
+            )
         }
 
         // Recents Button (Tap for recents, long press for dev settings)
         IconButton(onClick = onRecentsClick) {
-            Canvas(modifier = Modifier.size(22.dp)) {
-                val w = size.width
-                val h = size.height
-                // Back card
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.7f),
-                    topLeft = Offset(w * 0.28f, h * 0.12f),
-                    size = Size(w * 0.58f, h * 0.58f),
-                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-                    style = Stroke(width = 2.dp.toPx())
-                )
-                // Front card
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.9f),
-                    topLeft = Offset(w * 0.14f, h * 0.28f),
-                    size = Size(w * 0.58f, h * 0.58f),
-                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-                    style = Stroke(width = 2.dp.toPx())
-                )
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_nav_recents),
+                contentDescription = "Recents",
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }
@@ -2082,6 +2075,7 @@ fun IcsSettingsApp(
     onTestRecents: () -> Unit = {}
 ) {
     var isAboutOpen by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     if (isAboutOpen) {
         IcsAboutPhone(onBack = { isAboutOpen = false })
@@ -2115,28 +2109,54 @@ fun IcsSettingsApp(
                 SettingsCategory("WIRELESS & NETWORKS")
                 SettingsToggleItem("Wi-Fi", true)
                 SettingsToggleItem("Bluetooth", false)
-                SettingsItem("Data usage")
-                SettingsItem("More...")
+                SettingsItem("Data usage") {
+                    Toast.makeText(context, "Data usage settings", Toast.LENGTH_SHORT).show()
+                }
+                SettingsItem("More...") {
+                    Toast.makeText(context, "More network settings", Toast.LENGTH_SHORT).show()
+                }
 
                 SettingsCategory("DEVICE")
-                SettingsItem("Sound")
+                SettingsItem("Sound") {
+                    Toast.makeText(context, "Sound settings", Toast.LENGTH_SHORT).show()
+                }
                 SettingsItem("Display") {
                     // Quick wallpaper switch
                     onWallpaperChange(if (wallpaperMode == WallpaperMode.PHASE_BEAM) WallpaperMode.SPECTRUM_BEAMS else WallpaperMode.PHASE_BEAM)
                 }
-                SettingsItem("Battery")
-                SettingsItem("Apps")
+                SettingsToggleItem("Auto-rotate", true)
+                SettingsItem("Battery") {
+                    Toast.makeText(context, "Battery settings", Toast.LENGTH_SHORT).show()
+                }
+                SettingsItem("Apps") {
+                    Toast.makeText(context, "Apps & notifications", Toast.LENGTH_SHORT).show()
+                }
 
                 SettingsCategory("SYSTEM")
                 SettingsItem("Lock screen") { onTestLockScreen() }
+                SettingsItem("Daydream") {
+                    Toast.makeText(context, "Daydream settings", Toast.LENGTH_SHORT).show()
+                }
                 SettingsItem("Clock widget") { onToggleClock(!showAnalogClock) }
                 SettingsItem("Recents test") { onTestRecents() }
                 SettingsItem("About phone") { isAboutOpen = true }
                 
-                // Additional ICS features
-                SettingsItem("Developer settings")
-                SettingsItem("Backup & reset")
-                SettingsItem("Accessibility")
+                // Additional ICS features with functionality
+                SettingsItem("Developer settings") {
+                    Toast.makeText(context, "Developer options", Toast.LENGTH_SHORT).show()
+                }
+                SettingsItem("Backup & reset") {
+                    Toast.makeText(context, "Backup & reset settings", Toast.LENGTH_SHORT).show()
+                }
+                SettingsItem("Accessibility") {
+                    Toast.makeText(context, "Accessibility settings", Toast.LENGTH_SHORT).show()
+                }
+                SettingsItem("Storage") {
+                    Toast.makeText(context, "Storage settings", Toast.LENGTH_SHORT).show()
+                }
+                SettingsItem("System health") {
+                    Toast.makeText(context, "System health info", Toast.LENGTH_SHORT).show()
+                }
             }
 
             IcsNavigationBar(
