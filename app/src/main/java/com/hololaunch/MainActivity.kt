@@ -26,10 +26,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +51,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -59,6 +70,11 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+
+enum class WallpaperMode {
+    PHASE_BEAM,
+    SPECTRUM_BEAMS
+}
 
 data class AppEntry(
     val label: String,
@@ -75,7 +91,10 @@ enum class ActiveScreen {
     PHONE_DIALER,
     IN_CALL,
     BEAM,
-    BROWSER
+    BROWSER,
+    CAMERA,
+    GALLERY,
+    YOUTUBE
 }
 
 class MainActivity : ComponentActivity() {
@@ -108,21 +127,23 @@ fun HoloIcsLauncherTheme(content: @Composable () -> Unit) {
 @Composable
 fun HoloLauncherRoot() {
     val context = LocalContext.current
-    var isLocked by remember { mutableStateOf(false) }
-    var isAppDrawerOpen by remember { mutableStateOf(false) }
-    var isGoogleFolderOpen by remember { mutableStateOf(false) }
-    var isRecentsOpen by remember { mutableStateOf(false) }
-    var isDevSettingsOpen by remember { mutableStateOf(false) }
+    var activeScreen by remember { mutableStateOf(ActiveScreen.HOME) }
     var wallpaperMode by remember { mutableStateOf(WallpaperMode.PHASE_BEAM) }
     var showAnalogClock by remember { mutableStateOf(true) }
 
+    var isLocked by remember { mutableStateOf(false) }
+    var isGoogleFolderOpen by remember { mutableStateOf(false) }
+    var isRecentsOpen by remember { mutableStateOf(false) }
+    var isDevSettingsOpen by remember { mutableStateOf(false) }
+    var isNotificationShadeOpen by remember { mutableStateOf(false) }
+    var notificationProgress by remember { mutableStateOf(0f) } // 0 to 1
+
     // Intercept Back button
-    BackHandler(enabled = isAppDrawerOpen || isGoogleFolderOpen || isRecentsOpen || isDevSettingsOpen || isLocked) {
+    BackHandler(enabled = activeScreen != ActiveScreen.HOME || isGoogleFolderOpen || isLocked || isNotificationShadeOpen) {
         when {
+            isNotificationShadeOpen -> isNotificationShadeOpen = false
             isGoogleFolderOpen -> isGoogleFolderOpen = false
-            isAppDrawerOpen -> isAppDrawerOpen = false
-            isRecentsOpen -> isRecentsOpen = false
-            isDevSettingsOpen -> isDevSettingsOpen = false
+            activeScreen != ActiveScreen.HOME -> activeScreen = ActiveScreen.HOME
             isLocked -> { /* Stay locked */ }
         }
     }
@@ -134,10 +155,7 @@ fun HoloLauncherRoot() {
 
     Box(modifier = Modifier.fillMaxSize()) {
         // 1. Live Wallpaper Background
-        when (wallpaperMode) {
-            WallpaperMode.PHASE_BEAM -> PhaseBeamLiveWallpaper()
-            WallpaperMode.SPECTRUM_BEAMS -> SpectrumBeamsLiveWallpaper()
-        }
+        if (wallpaperMode == WallpaperMode.PHASE_BEAM) PhaseBeamLiveWallpaper() else SpectrumBeamsLiveWallpaper()
 
         // 2. Lock Screen vs Launcher Screens
         AnimatedVisibility(
@@ -157,31 +175,89 @@ fun HoloLauncherRoot() {
 
         if (!isLocked) {
             AnimatedContent(
-                targetState = isAppDrawerOpen,
+                targetState = activeScreen,
                 transitionSpec = {
                     fadeIn(animationSpec = tween(200)) togetherWith fadeOut(animationSpec = tween(200))
                 },
-                label = "DrawerTransition"
-            ) { drawerOpen ->
-                if (drawerOpen) {
-                    IcsAppDrawer(
-                        apps = installedApps,
-                        onAppClick = { app ->
-                            launchApp(context, app.packageName)
-                        },
-                        onClose = { isAppDrawerOpen = false },
-                        onOpenSettings = { isDevSettingsOpen = true }
-                    )
-                } else {
-                    IcsHomeScreen(
-                        showAnalogClock = showAnalogClock,
-                        onOpenDrawer = { isAppDrawerOpen = true },
-                        onOpenGoogleFolder = { isGoogleFolderOpen = true },
-                        onOpenRecents = { isRecentsOpen = true },
-                        onLongPressHome = { isDevSettingsOpen = true }
-                    )
+                label = "ScreenTransition"
+            ) { screen ->
+                when (screen) {
+                    ActiveScreen.DRAWER -> {
+                        IcsAppDrawer(
+                            apps = installedApps,
+                            onAppClick = { app ->
+                                if (app.label == "Calculator") activeScreen = ActiveScreen.CALCULATOR
+                                else if (app.label == "Phone") activeScreen = ActiveScreen.PHONE_DIALER
+                                else if (app.label == "Settings") activeScreen = ActiveScreen.SETTINGS
+                                else if (app.label == "Camera") activeScreen = ActiveScreen.CAMERA
+                                else if (app.label == "Gallery") activeScreen = ActiveScreen.GALLERY
+                                else if (app.label == "YouTube") activeScreen = ActiveScreen.YOUTUBE
+                                else if (app.label == "Browser") activeScreen = ActiveScreen.BROWSER
+                                else launchApp(context, app.packageName)
+                            },
+                            onClose = { activeScreen = ActiveScreen.HOME },
+                            onOpenSettings = { activeScreen = ActiveScreen.SETTINGS }
+                        )
+                    }
+                    ActiveScreen.CALCULATOR -> {
+                        IcsCalculatorApp(onBack = { activeScreen = ActiveScreen.HOME })
+                    }
+                    ActiveScreen.PHONE_DIALER -> {
+                        IcsPhoneDialerApp(
+                            onBack = { activeScreen = ActiveScreen.HOME },
+                            onCall = { activeScreen = ActiveScreen.IN_CALL }
+                        )
+                    }
+                    ActiveScreen.IN_CALL -> {
+                        IcsInCallApp(onHangUp = { activeScreen = ActiveScreen.PHONE_DIALER })
+                    }
+                    ActiveScreen.SETTINGS -> {
+                        IcsSettingsApp(
+                            onBack = { activeScreen = ActiveScreen.HOME },
+                            wallpaperMode = wallpaperMode,
+                            onWallpaperChange = { wallpaperMode = it },
+                            showAnalogClock = showAnalogClock,
+                            onToggleClock = { showAnalogClock = it },
+                            onTestLockScreen = { isLocked = true }
+                        )
+                    }
+                    ActiveScreen.BEAM -> {
+                        IcsBeamApp(onBack = { activeScreen = ActiveScreen.HOME })
+                    }
+                    ActiveScreen.CAMERA -> {
+                        IcsCameraApp(onBack = { activeScreen = ActiveScreen.HOME })
+                    }
+                    ActiveScreen.GALLERY -> {
+                        IcsGalleryApp(onBack = { activeScreen = ActiveScreen.HOME })
+                    }
+                    ActiveScreen.YOUTUBE -> {
+                        IcsYouTubeApp(onBack = { activeScreen = ActiveScreen.HOME })
+                    }
+                    ActiveScreen.BROWSER -> {
+                        IcsBrowserApp(onBack = { activeScreen = ActiveScreen.HOME })
+                    }
+                    else -> {
+                        IcsHomeScreen(
+                            showAnalogClock = showAnalogClock,
+                            onOpenDrawer = { activeScreen = ActiveScreen.DRAWER },
+                            onOpenGoogleFolder = { isGoogleFolderOpen = true },
+                            onOpenRecents = { isRecentsOpen = true },
+                            onLongPressHome = { activeScreen = ActiveScreen.SETTINGS },
+                            onOpenNotificationShade = { isNotificationShadeOpen = true },
+                            isNotificationShadeOpen = isNotificationShadeOpen,
+                            onBack = { isNotificationShadeOpen = false },
+                            onHome = { isNotificationShadeOpen = false; activeScreen = ActiveScreen.HOME }
+                        )
+                    }
                 }
             }
+        }
+
+        // 4. Notification Shade Overlay
+        if (isNotificationShadeOpen) {
+            IcsNotificationShade(
+                onDismiss = { isNotificationShadeOpen = false }
+            )
         }
 
         // 3. Modals & Dialogs
@@ -421,7 +497,11 @@ fun IcsHomeScreen(
     onOpenDrawer: () -> Unit,
     onOpenGoogleFolder: () -> Unit,
     onOpenRecents: () -> Unit,
-    onLongPressHome: () -> Unit
+    onLongPressHome: () -> Unit,
+    onOpenNotificationShade: () -> Unit,
+    isNotificationShadeOpen: Boolean,
+    onBack: () -> Unit,
+    onHome: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -429,7 +509,14 @@ fun IcsHomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    if (dragAmount.y > 20) {
+                        onOpenNotificationShade()
+                    }
+                }
+            },
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         // TOP: Google Search Bar Widget
@@ -548,13 +635,8 @@ fun IcsHomeScreen(
 
             // Bottom On-Screen ICS Navigation Bar (Back, Home, Recents)
             IcsNavigationBar(
-                onBackClick = {
-                    (context as? Activity)?.onBackPressed()
-                },
-                onHomeClick = {
-                    // Refresh or scroll to top
-                    Toast.makeText(context, "HoloLaunch Home", Toast.LENGTH_SHORT).show()
-                },
+                onBackClick = onBack,
+                onHomeClick = onHome,
                 onRecentsClick = onOpenRecents,
                 onLongPress = onLongPressHome
             )
@@ -1338,6 +1420,167 @@ fun GoogleAppsFolderDialog(onDismiss: () -> Unit) {
 }
 
 // -------------------------------------------------------------
+// 12. ICS NOTIFICATION SHADE
+// -------------------------------------------------------------
+@Composable
+fun IcsNotificationShade(onDismiss: () -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        visible = true
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.6f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { onDismiss() }
+            )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.9f)
+                .background(Color(0xFF111111))
+                .clickable(enabled = false) {} // Don't propagate clicks
+        ) {
+            // Top Bar with Status Icons (ICS style)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .background(Color.Black)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Left side: Status icons
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(16.dp).background(Color(0xFF33B5E5), CircleShape))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
+                }
+
+                // Center: Title
+                Text(text = "Notifications", color = Color(0xFF33B5E5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+                // Right side: Time
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date()), color = Color.White, fontSize = 14.sp)
+                    Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape).padding(2.dp))
+                }
+            }
+
+            // Quick Settings (ICS 4.0 style - minimal)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(80.dp)
+                    .background(Color(0xFF222222))
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(horizontalArrangement = Arrangement.SpaceEvenly) {
+                    QuickTile("Wi-Fi", true)
+                    QuickTile("Bluetooth", false)
+                    QuickTile("GPS", true)
+                    QuickTile("Mobile data", true)
+                }
+            }
+
+            HorizontalDivider(color = Color(0xFF333333), thickness = 1.dp)
+
+            // Notifications List
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(8.dp)
+            ) {
+                NotificationItem("System", "Welcome to HoloLaunch Alpha")
+                NotificationItem("Update", "Android 4.0.4 update available\n5 MB • Today")
+                NotificationItem("Google", "New sign-in from Nexus 7\n• Today")
+            }
+
+            // Clear button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(onClick = { onDismiss() }) {
+                    Text("CLEAR", color = Color(0xFF33B5E5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Pull-down handle
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = 540.dp)
+                .fillMaxWidth()
+                .height(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(40.dp)
+                    .height(4.dp)
+                    .background(Color(0xFF444444), RoundedCornerShape(2.dp))
+                    .clickable { onDismiss() }
+            )
+        }
+    }
+}
+
+@Composable
+fun QuickTile(label: String, enabled: Boolean) {
+    var checked by remember { mutableStateOf(enabled) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(if (checked) Color(0xFF33B5E5) else Color(0xFF444444), CircleShape)
+                .clickable { checked = !checked },
+            contentAlignment = Alignment.Center
+        ) {
+            // Icon placeholder based on label
+            val iconText = when(label) {
+                "Wi-Fi" -> "📶"
+                "Bluetooth" -> "🔵"
+                "GPS" -> "✈️"
+                "Mobile data" -> "📱"
+                else -> "☁️"
+            }
+            Text(text = iconText, fontSize = 20.sp)
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = label, color = if (checked) Color.White else Color.Gray, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun NotificationItem(title: String, body: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .background(Color(0xFF1A1A1A))
+            .border(0.5.dp, Color.DarkGray)
+            .padding(12.dp)
+    ) {
+        Text(text = title, color = Color(0xFF33B5E5), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(text = body, color = Color.White, fontSize = 12.sp)
+    }
+}
+
+// -------------------------------------------------------------
 // 11. DEVELOPER SETTINGS MODAL
 // -------------------------------------------------------------
 @Composable
@@ -1442,6 +1685,929 @@ fun DeveloperSettingsDialog(
 }
 
 // -------------------------------------------------------------
+// -------------------------------------------------------------
+// 13. BUILT-IN ICS APPS
+// -------------------------------------------------------------
+
+@Composable
+fun IcsCalculatorApp(onBack: () -> Unit) {
+    var display by remember { mutableStateOf("0") }
+    var result by remember { mutableStateOf<Double?>(null) }
+    var operator by remember { mutableStateOf<String?>(null) }
+    var clearOnNext by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        // App Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(Color(0xFF111111))
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_calculator),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp)
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(text = "Calculator", color = Color.White, fontSize = 20.sp)
+        }
+
+        // Display
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(16.dp),
+            contentAlignment = Alignment.BottomEnd
+        ) {
+            Text(
+                text = display,
+                color = Color.White,
+                fontSize = 64.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        // Keypad
+        val keys = listOf(
+            listOf("7", "8", "9", "÷"),
+            listOf("4", "5", "6", "×"),
+            listOf("1", "2", "3", "−"),
+            listOf(".", "0", "=", "+")
+        )
+
+        Column(modifier = Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))) {
+            keys.forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    row.forEach { key ->
+                        val isOperator = key in listOf("÷", "×", "−", "+", "=")
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(80.dp)
+                                .border(0.5.dp, Color(0xFF333333))
+                                .clickable {
+                                    when (key) {
+                                        "=" -> {
+                                            val currentVal = display.toDoubleOrNull() ?: 0.0
+                                            val finalResult = when (operator) {
+                                                "+" -> (result ?: 0.0) + currentVal
+                                                "−" -> (result ?: 0.0) - currentVal
+                                                "×" -> (result ?: 0.0) * currentVal
+                                                "÷" -> if (currentVal != 0.0) (result ?: 0.0) / currentVal else 0.0
+                                                else -> currentVal
+                                            }
+                                            display = if (finalResult % 1.0 == 0.0) finalResult.toInt().toString() else "%.4f".format(finalResult)
+                                            result = null
+                                            operator = null
+                                            clearOnNext = true
+                                        }
+                                        in listOf("+", "−", "×", "÷") -> {
+                                            result = display.toDoubleOrNull()
+                                            operator = key
+                                            clearOnNext = true
+                                        }
+                                        else -> {
+                                            if (display == "0" || clearOnNext) {
+                                                display = key
+                                                clearOnNext = false
+                                            } else {
+                                                display += key
+                                            }
+                                        }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = key,
+                                color = if (isOperator) Color(0xFF33B5E5) else Color.White,
+                                fontSize = 28.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Navigation Bar
+        IcsNavigationBar(
+            onBackClick = onBack,
+            onHomeClick = onBack,
+            onRecentsClick = {},
+            onLongPress = {}
+        )
+    }
+}
+
+@Composable
+fun IcsPhoneDialerApp(onBack: () -> Unit, onCall: () -> Unit) {
+    var number by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        // Tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .background(Color(0xFF111111))
+        ) {
+            listOf("Phone", "Call log", "Contacts", "Favorites").forEachIndexed { index, title ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = title,
+                        color = if (index == 0) Color(0xFF33B5E5) else Color.Gray,
+                        fontSize = 14.sp
+                    )
+                    if (index == 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(Color(0xFF33B5E5))
+                        )
+                    }
+                }
+            }
+        }
+
+        // Number Display
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(100.dp)
+                .padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number,
+                color = Color.White,
+                fontSize = 42.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        // Dialer
+        val keys = listOf(
+            listOf("1", "2", "3"),
+            listOf("4", "5", "6"),
+            listOf("7", "8", "9"),
+            listOf("*", "0", "#")
+        )
+
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 24.dp)) {
+            keys.forEach { row ->
+                Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    row.forEach { key ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clickable { number += key },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = key, color = Color.White, fontSize = 32.sp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Call Button
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(80.dp)
+                .background(Color(0xFF222222))
+                .clickable { if (number.isNotEmpty()) onCall() },
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_phone),
+                contentDescription = "Call",
+                modifier = Modifier.size(48.dp)
+            )
+        }
+
+        // Navigation Bar
+        IcsNavigationBar(
+            onBackClick = onBack,
+            onHomeClick = onBack,
+            onRecentsClick = {},
+            onLongPress = {}
+        )
+    }
+}
+
+@Composable
+fun IcsInCallApp(onHangUp: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF001020))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(120.dp)
+                    .clip(CircleShape)
+                    .background(Color.Gray)
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            Text(text = "Android User", color = Color.White, fontSize = 28.sp)
+            Text(text = "Calling...", color = Color(0xFF33B5E5), fontSize = 18.sp)
+            
+            Spacer(modifier = Modifier.height(100.dp))
+            
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                IconButton(onClick = {}) {
+                    Text("Mute", color = Color.White)
+                }
+                IconButton(onClick = {}) {
+                    Text("Speaker", color = Color.White)
+                }
+            }
+        }
+        
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 100.dp)
+                .size(80.dp)
+                .clip(CircleShape)
+                .background(Color.Red)
+                .clickable { onHangUp() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text = "End", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+fun IcsSettingsApp(
+    onBack: () -> Unit,
+    wallpaperMode: WallpaperMode,
+    onWallpaperChange: (WallpaperMode) -> Unit,
+    showAnalogClock: Boolean,
+    onToggleClock: (Boolean) -> Unit,
+    onTestLockScreen: () -> Unit
+) {
+    var isAboutOpen by remember { mutableStateOf(false) }
+
+    if (isAboutOpen) {
+        IcsAboutPhone(onBack = { isAboutOpen = false })
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            // Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(Color(0xFF111111))
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_ics_settings),
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp)
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(text = "Settings", color = Color.White, fontSize = 20.sp)
+            }
+
+            Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                SettingsCategory("WIRELESS & NETWORKS")
+                SettingsToggleItem("Wi-Fi", true)
+                SettingsToggleItem("Bluetooth", false)
+                SettingsItem("Data usage")
+                SettingsItem("More...")
+
+                SettingsCategory("DEVICE")
+                SettingsItem("Sound")
+                SettingsItem("Display") {
+                    // Quick wallpaper switch
+                    onWallpaperChange(if (wallpaperMode == WallpaperMode.PHASE_BEAM) WallpaperMode.SPECTRUM_BEAMS else WallpaperMode.PHASE_BEAM)
+                }
+                SettingsItem("Battery")
+                SettingsItem("Apps")
+
+                SettingsCategory("SYSTEM")
+                SettingsItem("Lock screen") { onTestLockScreen() }
+                SettingsItem("Clock widget") { onToggleClock(!showAnalogClock) }
+                SettingsItem("About phone") { isAboutOpen = true }
+            }
+
+            IcsNavigationBar(
+                onBackClick = onBack,
+                onHomeClick = onBack,
+                onRecentsClick = {},
+                onLongPress = {}
+            )
+        }
+    }
+}
+
+@Composable
+fun IcsAboutPhone(onBack: () -> Unit) {
+    var tapCount by remember { mutableStateOf(0) }
+    var showEasterEgg by remember { mutableStateOf(false) }
+
+    if (showEasterEgg) {
+        IcsBeamApp(onBack = { showEasterEgg = false })
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(Color(0xFF111111))
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(text = "About phone", color = Color.White, fontSize = 20.sp)
+            }
+
+            Column(modifier = Modifier.weight(1f).padding(16.dp)) {
+                SettingsInfoItem("System updates", "")
+                SettingsInfoItem("Status", "Phone number, signal, etc.")
+                SettingsInfoItem("Legal information", "")
+                SettingsInfoItem("Model number", "Galaxy Nexus")
+                SettingsInfoItem("Android version", "4.0.4") {
+                    tapCount++
+                    if (tapCount >= 3) showEasterEgg = true
+                }
+                SettingsInfoItem("Baseband version", "I9250XXLA2")
+                SettingsInfoItem("Kernel version", "3.0.8-gaaa6d34")
+                SettingsInfoItem("Build number", "IMM76D")
+            }
+
+            IcsNavigationBar(
+                onBackClick = onBack,
+                onHomeClick = onBack,
+                onRecentsClick = {},
+                onLongPress = {}
+            )
+        }
+    }
+}
+
+@Composable
+fun IcsBeamApp(onBack: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .clickable { onBack() },
+        contentAlignment = Alignment.Center
+    ) {
+        PhaseBeamLiveWallpaper()
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text = "Android 4.0.4", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(text = "Ice Cream Sandwich", color = Color(0xFF33B5E5), fontSize = 20.sp)
+            Spacer(modifier = Modifier.height(48.dp))
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_google_plus), // Stand-in for Droid
+                contentDescription = null,
+                modifier = Modifier.size(200.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun SettingsCategory(title: String) {
+    Text(
+        text = title,
+        color = Color(0xFF33B5E5),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
+    )
+    HorizontalDivider(color = Color(0xFF333333), thickness = 1.dp)
+}
+
+@Composable
+fun SettingsItem(title: String, onClick: () -> Unit = {}) {
+    Column(modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
+        Text(
+            text = title,
+            color = Color.White,
+            fontSize = 18.sp,
+            modifier = Modifier.padding(16.dp)
+        )
+        HorizontalDivider(color = Color(0xFF222222), thickness = 0.5.dp)
+    }
+}
+
+@Composable
+fun SettingsToggleItem(title: String, initialValue: Boolean) {
+    var checked by remember { mutableStateOf(initialValue) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = title, color = Color.White, fontSize = 18.sp)
+        Switch(checked = checked, onCheckedChange = { checked = it })
+    }
+    HorizontalDivider(color = Color(0xFF222222), thickness = 0.5.dp)
+}
+
+@Composable
+fun SettingsInfoItem(title: String, summary: String, onClick: () -> Unit = {}) {
+    Column(modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(16.dp)) {
+        Text(text = title, color = Color.White, fontSize = 18.sp)
+        if (summary.isNotEmpty()) {
+            Text(text = summary, color = Color.Gray, fontSize = 14.sp)
+        }
+    }
+    HorizontalDivider(color = Color(0xFF222222), thickness = 0.5.dp)
+}
+
+// -------------------------------------------------------------
+// 17. ICS CAMERA APP
+// -------------------------------------------------------------
+@Composable
+fun IcsCameraApp(onBack: () -> Unit) {
+    var hasTakenPhoto by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        // App Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(Color(0xFF111111))
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_camera),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp)
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(text = "Camera", color = Color.White, fontSize = 20.sp)
+        }
+
+        // Camera Preview / Photo Display
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(Color(0xFF222222)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (hasTakenPhoto) {
+                // Photo placeholder
+                Box(
+                    modifier = Modifier
+                        .size(200.dp)
+                        .background(Color.Gray),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = "📸", fontSize = 48.sp)
+                }
+            } else {
+                // Camera preview placeholder
+                Text(
+                    text = "Camera Preview\n(Connect to actual camera API for real preview)",
+                    textAlign = TextAlign.Center,
+                    color = Color.Gray,
+                    fontSize = 16.sp
+                )
+            }
+        }
+
+        // Camera Controls
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(Color.Gray, CircleShape)
+                    .clickable { hasTakenPhoto = false },
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_ics_camera),
+                    contentDescription = "Camera",
+                    modifier = Modifier.size(32.dp),
+                    colorFilter = ColorFilter.tint(Color.White)
+                )
+            }
+            
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .background(Color(0xFFCC0000), CircleShape)
+                    .clickable { hasTakenPhoto = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .background(Color.White, CircleShape)
+                )
+            }
+            
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(Color.Gray, CircleShape)
+                    .clickable { /* Swap camera */ },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "⇋", fontSize = 20.sp, color = Color.White)
+            }
+        }
+
+        // Navigation Bar
+        IcsNavigationBar(
+            onBackClick = onBack,
+            onHomeClick = onBack,
+            onRecentsClick = {},
+            onLongPress = {}
+        )
+    }
+}
+
+// -------------------------------------------------------------
+// 18. ICS GALLERY APP
+// -------------------------------------------------------------
+@Composable
+fun IcsGalleryApp(onBack: () -> Unit) {
+    val photos = listOf(
+        "photo_01.jpg",
+        "photo_02.jpg",
+        "photo_03.jpg",
+        "photo_04.jpg",
+        "photo_05.jpg"
+    )
+    var selectedPhoto by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        // App Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(Color(0xFF111111))
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_gallery),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp).clickable { onBack() }
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(text = "Gallery", color = Color.White, fontSize = 20.sp)
+        }
+
+        // Photo Grid
+        val currentSelected = selectedPhoto
+        if (currentSelected == null) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(120.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(4.dp)
+            ) {
+                items(photos) { photo ->
+                    Box(
+                        modifier = Modifier
+                            .padding(4.dp)
+                            .aspectRatio(1f)
+                            .background(Color(0xFF333333))
+                            .clickable { selectedPhoto = photo },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "📷", fontSize = 32.sp)
+                    }
+                }
+            }
+        } else {
+            // Full screen photo view
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = currentSelected,
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(300.dp)
+                            .background(Color(0xFF555555)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "Full Photo View", color = Color.Gray, fontSize = 16.sp)
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(
+                        onClick = { selectedPhoto = null },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333))
+                    ) {
+                        Text(text = "Back to Gallery", color = Color.White)
+                    }
+                }
+            }
+        }
+
+        // Navigation Bar
+        IcsNavigationBar(
+            onBackClick = onBack,
+            onHomeClick = onBack,
+            onRecentsClick = {},
+            onLongPress = {}
+        )
+    }
+}
+
+// -------------------------------------------------------------
+// 19. ICS YOUTUBE APP
+// -------------------------------------------------------------
+@Composable
+fun IcsYouTubeApp(onBack: () -> Unit) {
+    val videos = listOf(
+        VideoItem("Android 4.0 ICS Demo", "YouTube Play", "5:24"),
+        VideoItem("ICS Live Wallpaper Walkthrough", "YouTube Play", "8:15"),
+        VideoItem("How Google Works", "GooglePlay", "12:45"),
+        VideoItem("ICS Camera Features", "Tech Review", "3:52")
+    )
+    var currentVideo by remember { mutableStateOf<VideoItem?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        // App Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(Color(0xFF111111))
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_youtube),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp)
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(text = "YouTube", color = Color.White, fontSize = 20.sp)
+        }
+
+        if (currentVideo == null) {
+            // Video List
+            LazyColumn(
+                modifier = Modifier.weight(1f)
+            ) {
+                items(videos) { video ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { currentVideo = video }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .background(Color(0xFF333333)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(text = "▶️", fontSize = 24.sp, color = Color(0xFF33B5E5))
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(text = video.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(text = video.channel, color = Color.Gray, fontSize = 12.sp)
+                            Text(text = video.duration, color = Color.Gray, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        } else {
+            // Video Player
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(300.dp)
+                            .background(Color(0xFF222222)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(text = "▶️ ${currentVideo?.title}", fontSize = 16.sp, color = Color.White)
+                            Text(text = currentVideo?.channel ?: "", fontSize = 12.sp, color = Color.Gray)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(text = currentVideo?.duration ?: "", color = Color.Gray)
+                    Spacer(modifier = Modifier.height(24.dp))
+                    Button(
+                        onClick = { currentVideo = null },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333))
+                    ) {
+                        Text(text = "Back to Videos", color = Color.White)
+                    }
+                }
+            }
+        }
+
+        // Navigation Bar
+        IcsNavigationBar(
+            onBackClick = onBack,
+            onHomeClick = onBack,
+            onRecentsClick = {},
+            onLongPress = {}
+        )
+    }
+}
+
+data class VideoItem(val title: String, val channel: String, val duration: String)
+
+// -------------------------------------------------------------
+// 20. ICS BROWSER APP
+// -------------------------------------------------------------
+@Composable
+fun IcsBrowserApp(onBack: () -> Unit) {
+    var currentUrl by remember { mutableStateOf("https://www.google.com") }
+    var isLoading by remember { mutableStateOf(true) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        // App Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(Color(0xFF111111))
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_browser),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp).clickable { onBack() }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = "Browser", color = Color.White, fontSize = 20.sp)
+        }
+
+        // Web View Placeholder
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .background(Color(0xFF222222)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isLoading) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = "Loading...", color = Color.Gray, modifier = Modifier.padding(bottom = 16.dp))
+                    CircularProgressIndicator(
+                        color = Color(0xFF33B5E5),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = currentUrl, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(16.dp))
+                    Text(text = "🔒 Secure connection\n[Browser content would appear here]", color = Color.Gray)
+                }
+            }
+        }
+
+        // URL Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF111111))
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(text = "🔒", color = Color.White, fontSize = 16.sp)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = currentUrl, color = Color.White, fontSize = 12.sp, maxLines = 1)
+            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .background(Color(0xFF33B5E5), CircleShape)
+                    .clickable { /* Refresh */ },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = "⟳", fontSize = 12.sp, color = Color.Black)
+            }
+        }
+
+        // Navigation
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF111111))
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            Text(text = "←", color = Color(0xFF33B5E5), fontSize = 18.sp, modifier = Modifier.clickable { /* Back */ })
+            Text(text = "→", color = Color(0xFF33B5E5), fontSize = 18.sp, modifier = Modifier.clickable { /* Forward */ })
+            Text(text = "🗑️", color = Color.Gray, fontSize = 18.sp, modifier = Modifier.clickable { /* Bookmarks */ })
+        }
+
+        // Navigation Bar
+        IcsNavigationBar(
+            onBackClick = onBack,
+            onHomeClick = onBack,
+            onRecentsClick = {},
+            onLongPress = {}
+        )
+    }
+}
+
 // HELPER UTILITIES
 // -------------------------------------------------------------
 fun loadInstalledApps(context: Context): List<AppEntry> {
