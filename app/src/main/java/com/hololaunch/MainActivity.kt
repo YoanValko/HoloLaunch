@@ -219,7 +219,6 @@ fun HoloIcsLauncherTheme(content: @Composable () -> Unit) {
 @Composable
 fun HoloLauncherRoot() {
     val context = LocalContext.current
-    val packageManager = context.packageManager
     var activeScreen by remember { mutableStateOf(ActiveScreen.HOME) }
     var wallpaperMode by remember { mutableStateOf(WallpaperMode.PHASE_BEAM) }
     var showAnalogClock by remember { mutableStateOf(true) }
@@ -229,7 +228,6 @@ fun HoloLauncherRoot() {
     var isRecentsOpen by remember { mutableStateOf(false) }
     var isDevSettingsOpen by remember { mutableStateOf(false) }
     var isNotificationShadeOpen by remember { mutableStateOf(false) }
-    var notificationProgress by remember { mutableStateOf(0f) } // 0 to 1
 
     // Intercept Back button
     BackHandler(enabled = activeScreen != ActiveScreen.HOME || isGoogleFolderOpen || isLocked || isNotificationShadeOpen) {
@@ -340,14 +338,10 @@ fun HoloLauncherRoot() {
                         IcsHomeScreen(
                             showAnalogClock = showAnalogClock,
                             onOpenDrawer = { activeScreen = ActiveScreen.DRAWER },
-                            onOpenGoogleFolder = { isGoogleFolderOpen = true },
                             onOpenRecents = { isRecentsOpen = true },
-                            onLongPressHome = { activeScreen = ActiveScreen.SETTINGS },
                             onOpenNotificationShade = { isNotificationShadeOpen = true },
-                            isNotificationShadeOpen = isNotificationShadeOpen,
                             onBack = { isNotificationShadeOpen = false },
-                            onHome = { isNotificationShadeOpen = false; activeScreen = ActiveScreen.HOME },
-                            packageManager = packageManager
+                            onHome = { isNotificationShadeOpen = false; activeScreen = ActiveScreen.HOME }
                         )
                     }
                 }
@@ -596,14 +590,10 @@ fun SpectrumBeamsLiveWallpaper() {
 fun IcsHomeScreen(
     showAnalogClock: Boolean,
     onOpenDrawer: () -> Unit,
-    onOpenGoogleFolder: () -> Unit,
     onOpenRecents: () -> Unit,
-    onLongPressHome: () -> Unit,
     onOpenNotificationShade: () -> Unit,
-    isNotificationShadeOpen: Boolean,
     onBack: () -> Unit,
-    onHome: () -> Unit,
-    packageManager: PackageManager
+    onHome: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -645,7 +635,6 @@ fun IcsHomeScreen(
     
     var currentPage by remember { mutableStateOf(0) }
     val pageIndicatorWidth = 240.dp
-    val iconSize = 80.dp
     val horizontalSpacing = 8.dp
     val columns = 4
 
@@ -854,7 +843,7 @@ fun IcsHomeScreen(
                 onBackClick = onBack,
                 onHomeClick = onHome,
                 onRecentsClick = onOpenRecents,
-                onLongPress = onLongPressHome
+                onLongPress = {}
             )
         }
     }
