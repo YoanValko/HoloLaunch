@@ -726,68 +726,70 @@ fun IcsHomeScreen(
                         }
 
                         // Home screen icons in 4-column grid
-                        var count = 0
-                        for (i in pageIcons.indices) {
-                            val (label, iconRes, _) = pageIcons[i]
-                            
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clickable { 
-                                        when(label) {
-                                            "Camera" -> {
-                                                val intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-                                                tryLaunch(context, intent, "Camera not found")
-                                            }
-                                            "Gallery" -> onOpenDrawer()
-                                            "Music" -> {
-                                                val intent = Intent(Intent.ACTION_VIEW)
-                                                tryLaunch(context, intent, "Music player not found")
-                                            }
-                                            "Maps" -> {
-                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
-                                                tryLaunch(context, intent, "Maps not found")
-                                            }
-                                            "Settings" -> onOpenDrawer()
-                                            "Browser" -> onOpenDrawer()
-                                            "Calculator" -> onOpenDrawer()
-                                            "Phone" -> onOpenDrawer()
-                                            "Email" -> {
-                                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                                    type = "text/plain"
+                        // We need a proper grid for the icons on this page
+                        val rows = pageIcons.chunked(columns)
+                        Column(
+                            modifier = Modifier.padding(top = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            for (rowIcons in rows) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    for ((label, iconRes, _) in rowIcons) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier
+                                                .width(72.dp)
+                                                .clickable { 
+                                                    when(label) {
+                                                        "Camera" -> {
+                                                            val intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                                                            tryLaunch(context, intent, "Camera not found")
+                                                        }
+                                                        "Gallery" -> onOpenDrawer()
+                                                        "Music" -> {
+                                                            val intent = Intent(Intent.ACTION_VIEW)
+                                                            tryLaunch(context, intent, "Music player not found")
+                                                        }
+                                                        "Maps" -> {
+                                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
+                                                            tryLaunch(context, intent, "Maps not found")
+                                                        }
+                                                        "Settings" -> onOpenDrawer()
+                                                        "Browser" -> onOpenDrawer()
+                                                        "Calculator" -> onOpenDrawer()
+                                                        "Phone" -> onOpenDrawer()
+                                                        "Email" -> {
+                                                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                                                type = "text/plain"
+                                                            }
+                                                            tryLaunch(context, intent, "Email client not found")
+                                                        }
+                                                        else -> tryLaunch(context, Intent(Intent.ACTION_MAIN), "App not found")
+                                                    }
                                                 }
-                                                tryLaunch(context, intent, "Email client not found")
-                                            }
-                                            else -> tryLaunch(context, Intent(Intent.ACTION_MAIN), "App not found")
+                                        ) {
+                                            Image(
+                                                painter = painterResource(id = iconRes),
+                                                contentDescription = label,
+                                                modifier = Modifier.size(64.dp)
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = label,
+                                                color = Color.White,
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.width(72.dp)
+                                            )
                                         }
                                     }
-                            ) {
-                                if (i % columns != 0) Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier.size(72.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = iconRes),
-                                        contentDescription = label,
-                                        modifier = Modifier.size(64.dp)
-                                    )
                                 }
-                                Text(
-                                    text = label,
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.width(64.dp)
-                                )
                             }
-                            
-                            if (count % columns == 3 && i < pageIcons.size - 1) {
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-                            count++
                         }
                     }
                 }
