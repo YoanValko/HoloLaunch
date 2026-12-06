@@ -33,6 +33,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +80,39 @@ import kotlin.random.Random
 enum class WallpaperMode {
     PHASE_BEAM,
     SPECTRUM_BEAMS
+}
+
+// Custom Holo-themed components (no Material3)
+@Composable
+fun HoloDivider(
+    modifier: Modifier = Modifier,
+    color: Color = Color(0xFF333333),
+    thickness: androidx.compose.ui.unit.Dp = 1.dp
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(thickness)
+            .background(color)
+    )
+}
+
+@Composable
+fun HoloButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(2.dp))
+            .background(Color(0xFF0099CC))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
 }
 
 data class AppEntry(
@@ -218,7 +257,8 @@ fun HoloLauncherRoot() {
                             onWallpaperChange = { wallpaperMode = it },
                             showAnalogClock = showAnalogClock,
                             onToggleClock = { showAnalogClock = it },
-                            onTestLockScreen = { isLocked = true }
+                            onTestLockScreen = { isLocked = true },
+                            onTestRecents = { isRecentsOpen = true }
                         )
                     }
                     ActiveScreen.BEAM -> {
@@ -981,11 +1021,21 @@ fun IcsAppDrawer(
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(0) } // 0 = Apps, 1 = Widgets
+    
+    // Only show built-in HoloLaunch apps (filter out external system apps)
+    val builtInLabels = remember {
+        setOf(
+            "Calculator", "Phone", "Settings", "Camera", "Gallery", "YouTube", "Browser"
+        )
+    }
+    val filteredApps = remember(apps) {
+        apps.filter { it.label in builtInLabels }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color(0xDD000000)) // Semi-transparent dark background
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -1070,11 +1120,12 @@ fun IcsAppDrawer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Color(0x3333B5E5))
+                .background(Color(0x33B5B5E5))
         )
 
         // Content Area
         if (selectedTab == 0) {
+            // Apps shown in a simple grid for now (built-ins only)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
                 modifier = Modifier
@@ -1083,7 +1134,7 @@ fun IcsAppDrawer(
                     .padding(8.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                items(apps) { app ->
+                items(filteredApps) { app ->
                     DrawerAppItem(app = app, onClick = { onAppClick(app) })
                 }
             }
@@ -1101,9 +1152,8 @@ fun IcsAppDrawer(
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(text = "Analog Clock 2x2", color = Color.White, fontSize = 14.sp)
                 Spacer(modifier = Modifier.height(24.dp))
-                Button(
-                    onClick = onOpenSettings,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0099CC))
+                HoloButton(
+                    onClick = onOpenSettings
                 ) {
                     Text(text = "Developer Settings", color = Color.White)
                 }
@@ -1492,7 +1542,7 @@ fun IcsNotificationShade(onDismiss: () -> Unit) {
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF333333), thickness = 1.dp)
+            HoloDivider(color = Color(0xFF333333), thickness = 1.dp)
 
             // Notifications List
             Column(
@@ -1981,7 +2031,8 @@ fun IcsSettingsApp(
     onWallpaperChange: (WallpaperMode) -> Unit,
     showAnalogClock: Boolean,
     onToggleClock: (Boolean) -> Unit,
-    onTestLockScreen: () -> Unit
+    onTestLockScreen: () -> Unit,
+    onTestRecents: () -> Unit = {}
 ) {
     var isAboutOpen by remember { mutableStateOf(false) }
 
@@ -2032,7 +2083,13 @@ fun IcsSettingsApp(
                 SettingsCategory("SYSTEM")
                 SettingsItem("Lock screen") { onTestLockScreen() }
                 SettingsItem("Clock widget") { onToggleClock(!showAnalogClock) }
+                SettingsItem("Recents test") { onTestRecents() }
                 SettingsItem("About phone") { isAboutOpen = true }
+                
+                // Additional ICS features
+                SettingsItem("Developer settings")
+                SettingsItem("Backup & reset")
+                SettingsItem("Accessibility")
             }
 
             IcsNavigationBar(
@@ -2127,7 +2184,7 @@ fun SettingsCategory(title: String) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
     )
-    HorizontalDivider(color = Color(0xFF333333), thickness = 1.dp)
+    HoloDivider(color = Color(0xFF333333), thickness = 1.dp)
 }
 
 @Composable
@@ -2139,7 +2196,7 @@ fun SettingsItem(title: String, onClick: () -> Unit = {}) {
             fontSize = 18.sp,
             modifier = Modifier.padding(16.dp)
         )
-        HorizontalDivider(color = Color(0xFF222222), thickness = 0.5.dp)
+        HoloDivider(color = Color(0xFF222222), thickness = 0.5.dp)
     }
 }
 
@@ -2154,7 +2211,7 @@ fun SettingsToggleItem(title: String, initialValue: Boolean) {
         Text(text = title, color = Color.White, fontSize = 18.sp)
         Switch(checked = checked, onCheckedChange = { checked = it })
     }
-    HorizontalDivider(color = Color(0xFF222222), thickness = 0.5.dp)
+    HoloDivider(color = Color(0xFF222222), thickness = 0.5.dp)
 }
 
 @Composable
@@ -2165,7 +2222,7 @@ fun SettingsInfoItem(title: String, summary: String, onClick: () -> Unit = {}) {
             Text(text = summary, color = Color.Gray, fontSize = 14.sp)
         }
     }
-    HorizontalDivider(color = Color(0xFF222222), thickness = 0.5.dp)
+    HoloDivider(color = Color(0xFF222222), thickness = 0.5.dp)
 }
 
 // -------------------------------------------------------------
@@ -2191,11 +2248,13 @@ fun IcsCameraApp(onBack: () -> Unit) {
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_ics_camera),
-                contentDescription = null,
-                modifier = Modifier.size(32.dp)
-            )
+            Canvas(modifier = Modifier.size(24.dp)) {
+                val w = size.width
+                val h = size.height
+                // ICS Camera icon - simplified shutter
+                drawCircle(color = Color.White, radius = w * 0.25f, center = Offset(w * 0.5f, h * 0.5f))
+                drawCircle(color = Color(0xFF33B5E5), radius = w * 0.15f, center = Offset(w * 0.5f, h * 0.5f))
+            }
             Spacer(modifier = Modifier.width(16.dp))
             Text(text = "Camera", color = Color.White, fontSize = 20.sp)
         }
@@ -2205,7 +2264,7 @@ fun IcsCameraApp(onBack: () -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(Color(0xFF222222)),
+                .background(Color(0xDD000000)),
             contentAlignment = Alignment.Center
         ) {
             if (hasTakenPhoto) {
@@ -2213,10 +2272,10 @@ fun IcsCameraApp(onBack: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(200.dp)
-                        .background(Color.Gray),
+                        .background(Color(0xFF333333)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "📸", fontSize = 48.sp)
+                    Text(text = "Photo saved to Gallery", color = Color(0xFF33B5E5), fontSize = 14.sp)
                 }
             } else {
                 // Camera preview placeholder
@@ -2229,7 +2288,7 @@ fun IcsCameraApp(onBack: () -> Unit) {
             }
         }
 
-        // Camera Controls
+        // Camera Controls - ICS Holo design
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2237,21 +2296,18 @@ fun IcsCameraApp(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Change camera (swap)
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(Color.Gray, CircleShape)
-                    .clickable { hasTakenPhoto = false },
+                    .background(Color(0x66333333), CircleShape)
+                    .clickable { },
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_ics_camera),
-                    contentDescription = "Camera",
-                    modifier = Modifier.size(32.dp),
-                    colorFilter = ColorFilter.tint(Color.White)
-                )
+                Text(text = "⇋", fontSize = 20.sp, color = Color.White)
             }
             
+            // Shutter button (red circle)
             Box(
                 modifier = Modifier
                     .size(80.dp)
@@ -2266,21 +2322,22 @@ fun IcsCameraApp(onBack: () -> Unit) {
                 )
             }
             
+            // Flash toggle
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .background(Color.Gray, CircleShape)
-                    .clickable { /* Swap camera */ },
+                    .background(Color(0x66333333), CircleShape)
+                    .clickable { },
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = "⇋", fontSize = 20.sp, color = Color.White)
+                Text(text = "⚡", fontSize = 20.sp, color = Color.White)
             }
         }
 
-        // Navigation Bar
+        // Navigation Bar with authentic Android 4 icons
         IcsNavigationBar(
             onBackClick = onBack,
-            onHomeClick = onBack,
+            onHomeClick = { onBack() },
             onRecentsClick = {},
             onLongPress = {}
         )
