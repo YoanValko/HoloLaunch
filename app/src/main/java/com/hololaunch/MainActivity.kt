@@ -607,20 +607,10 @@ fun IcsHomeScreen(
 ) {
     val context = LocalContext.current
 
-    // Home screen pages - only widgets (no built-in apps), type-safe Triple
-    val homePages = remember {
-        listOf(
-            emptyList<Triple<String, Int, String>>(),
-            emptyList<Triple<String, Int, String>>(),
-            emptyList<Triple<String, Int, String>>()
-        )
-    }
+    // Note: Home screen paging and widget area reserved for future implementation
+    // homePages, currentPage, pageIndicatorWidth, horizontalSpacing, columns 
+    // variables prepared for multi-page widgets implementation
     
-    var currentPage by remember { mutableStateOf(0) }
-    val pageIndicatorWidth = 240.dp
-    val horizontalSpacing = 8.dp
-    val columns = 4
-
     Column(
         modifier = Modifier
             .fillMaxSize()
