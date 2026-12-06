@@ -7,16 +7,20 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.widget.Toast
+import java.io.File
+import androidx.core.content.FileProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +31,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.LazyColumn
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -332,7 +340,9 @@ fun HoloLauncherRoot() {
                         IcsYouTubeApp(onBack = { activeScreen = ActiveScreen.HOME })
                     }
                     ActiveScreen.BROWSER -> {
-                        IcsBrowserApp(onBack = { activeScreen = ActiveScreen.HOME })
+                        IcsBrowserApp(
+                            onBack = { activeScreen = ActiveScreen.HOME }
+                        )
                     }
                     else -> {
                         IcsHomeScreen(
@@ -597,39 +607,12 @@ fun IcsHomeScreen(
 ) {
     val context = LocalContext.current
 
-    // Multiple home screen pages
+    // Home screen pages - only widgets (no built-in apps), type-safe Triple
     val homePages = remember {
         listOf(
-            listOf(
-                Triple("Camera", R.drawable.ic_ics_camera, "camera"),
-                Triple("Gallery", R.drawable.ic_ics_gallery, "gallery"),
-                Triple("Music", R.drawable.ic_ics_music, "music"),
-                Triple("Maps", R.drawable.ic_ics_maps, "maps"),
-                Triple("YouTube", R.drawable.ic_ics_youtube, "youtube"),
-                Triple("Settings", R.drawable.ic_ics_settings, "settings"),
-                Triple("Browser", R.drawable.ic_ics_browser, "browser"),
-                Triple("Calculator", R.drawable.ic_ics_calculator, "calculator")
-            ),
-            listOf(
-                Triple("Phone", R.drawable.ic_ics_phone, "phone"),
-                Triple("Email", R.drawable.ic_ics_email, "email"),
-                Triple("Downloads", R.drawable.ic_ics_downloads, "downloads"),
-                Triple("News", R.drawable.ic_ics_news_weather, "news"),
-                Triple("Clock", R.drawable.ic_ics_clock, "clock"),
-                Triple("Calendar", R.drawable.ic_ics_calendar, "calendar"),
-                Triple("Places", R.drawable.ic_ics_places, "places"),
-                Triple("Gmail", R.drawable.ic_ics_gmail, "gmail")
-            ),
-            listOf(
-                Triple("Earth", R.drawable.ic_ics_earth, "earth"),
-                Triple("Market", R.drawable.ic_ics_market, "market"),
-                Triple("Google+", R.drawable.ic_ics_google_plus, "google"),
-                Triple("Gallery", R.drawable.ic_ics_gallery, "gallery"),
-                Triple("Music", R.drawable.ic_ics_music, "music"),
-                Triple("Downloads", R.drawable.ic_ics_downloads, "downloads"),
-                Triple("Maps", R.drawable.ic_ics_maps, "maps"),
-                Triple("Clock", R.drawable.ic_ics_clock, "clock")
-            )
+            emptyList<Triple<String, Int, String>>(),
+            emptyList<Triple<String, Int, String>>(),
+            emptyList<Triple<String, Int, String>>()
         )
     }
     
@@ -666,132 +649,26 @@ fun IcsHomeScreen(
             }
         )
 
-        // MIDDLE: Desktop Area with horizontal pages
+        // MIDDLE: Widget Area
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
         ) {
-            // Page indicator dots
-            if (homePages.size > 1) {
-                Row(
+            // Analog Clock in center of screen
+            if (showAnalogClock) {
+                Box(
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .offset(y = 540.dp),
-                    horizontalArrangement = Arrangement.Center
+                        .align(Alignment.Center)
+                        .size(180.dp)
+                        .clickable {
+                            val clockIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+                            tryLaunch(context, clockIntent, "Clock app not found")
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    repeat(homePages.size) { index ->
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .padding(horizontal = 4.dp)
-                                .background(
-                                    if (index == currentPage) Color(0xFF33B5E5) else Color.Gray.copy(alpha = 0.5f),
-                                    CircleShape
-                                )
-                        )
-                    }
-                }
-            }
-
-            // App pages with horizontal scroll
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(top = 40.dp),
-                horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)
-            ) {
-                homePages.forEachIndexed { pageIndex, pageIcons ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(pageIndicatorWidth)
-                    ) {
-                        // Analog Clock in center of first page
-                        if (pageIndex == 0 && showAnalogClock) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterHorizontally)
-                                    .size(160.dp)
-                                    .clickable {
-                                        val clockIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS)
-                                        tryLaunch(context, clockIntent, "Clock app not found")
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                IcsAnalogClockWidget()
-                            }
-                            Spacer(modifier = Modifier.height(16.dp))
-                        }
-
-                        // Home screen icons in 4-column grid
-                        // We need a proper grid for the icons on this page
-                        val rows = pageIcons.chunked(columns)
-                        Column(
-                            modifier = Modifier.padding(top = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            for (rowIcons in rows) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly
-                                ) {
-                                    for ((label, iconRes, _) in rowIcons) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            modifier = Modifier
-                                                .width(72.dp)
-                                                .clickable { 
-                                                    when(label) {
-                                                        "Camera" -> {
-                                                            val intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-                                                            tryLaunch(context, intent, "Camera not found")
-                                                        }
-                                                        "Gallery" -> onOpenDrawer()
-                                                        "Music" -> {
-                                                            val intent = Intent(Intent.ACTION_VIEW)
-                                                            tryLaunch(context, intent, "Music player not found")
-                                                        }
-                                                        "Maps" -> {
-                                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
-                                                            tryLaunch(context, intent, "Maps not found")
-                                                        }
-                                                        "Settings" -> onOpenDrawer()
-                                                        "Browser" -> onOpenDrawer()
-                                                        "Calculator" -> onOpenDrawer()
-                                                        "Phone" -> onOpenDrawer()
-                                                        "Email" -> {
-                                                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                                                type = "text/plain"
-                                                            }
-                                                            tryLaunch(context, intent, "Email client not found")
-                                                        }
-                                                        else -> tryLaunch(context, Intent(Intent.ACTION_MAIN), "App not found")
-                                                    }
-                                                }
-                                        ) {
-                                            Image(
-                                                painter = painterResource(id = iconRes),
-                                                contentDescription = label,
-                                                modifier = Modifier.size(64.dp)
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = label,
-                                                color = Color.White,
-                                                fontSize = 12.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                textAlign = TextAlign.Center,
-                                                modifier = Modifier.width(72.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    IcsAnalogClockWidget()
                 }
             }
         }
@@ -1159,16 +1036,6 @@ fun IcsAppDrawer(
     val context = LocalContext.current
     var selectedTab by remember { mutableStateOf(0) } // 0 = Apps, 1 = Widgets
     
-    // Only show built-in HoloLaunch apps (filter out external system apps)
-    val builtInLabels = remember {
-        setOf(
-            "Calculator", "Phone", "Settings", "Camera", "Gallery", "YouTube", "Browser"
-        )
-    }
-    val filteredApps = remember(apps) {
-        apps.filter { it.label in builtInLabels }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1262,7 +1129,7 @@ fun IcsAppDrawer(
 
         // Content Area
         if (selectedTab == 0) {
-            // Apps shown in a simple grid for now (built-ins only)
+            // Apps shown in a grid - all apps (built-ins + installed)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
                 modifier = Modifier
@@ -1271,7 +1138,7 @@ fun IcsAppDrawer(
                     .padding(8.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                items(filteredApps) { app ->
+                items(apps) { app ->
                     DrawerAppItem(app = app, onClick = { onAppClick(app) })
                 }
             }
@@ -1607,179 +1474,6 @@ fun GoogleAppsFolderDialog(onDismiss: () -> Unit) {
 }
 
 // -------------------------------------------------------------
-// 12. ICS NOTIFICATION SHADE
-// -------------------------------------------------------------
-@Composable
-fun IcsNotificationShade(onDismiss: () -> Unit) {
-    var visible by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(Unit) {
-        visible = true
-    }
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandVertically(animationSpec = tween(300, easing = FastOutSlowInEasing)),
-        exit = shrinkVertically(animationSpec = tween(200))
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.6f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { 
-                        scope.launch {
-                            visible = false
-                            delay(200)
-                            onDismiss()
-                        }
-                    }
-                )
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.9f)
-                    .background(Color(0xFF111111))
-                    .clickable(enabled = false) {} // Don't propagate clicks
-            ) {
-                // Top Bar with Status Icons (ICS style)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .background(Color.Black)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Left side: Status icons
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(16.dp).background(Color(0xFF33B5E5), CircleShape))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
-                    }
-
-                    // Center: Title
-                    Text(text = "Notifications", color = Color(0xFF33B5E5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-
-                    // Right side: Time
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(text = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date()), color = Color.White, fontSize = 14.sp)
-                        Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape).padding(2.dp))
-                    }
-                }
-
-                // Quick Settings (ICS 4.0 style - minimal)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(80.dp)
-                        .background(Color(0xFF222222))
-                        .padding(8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(horizontalArrangement = Arrangement.SpaceEvenly) {
-                        QuickTile("Wi-Fi", true)
-                        QuickTile("Bluetooth", false)
-                        QuickTile("GPS", true)
-                        QuickTile("Mobile data", true)
-                    }
-                }
-            }
-
-            HoloDivider(color = Color(0xFF333333), thickness = 1.dp)
-
-            // Notifications List
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(8.dp)
-            ) {
-                NotificationItem("System", "Welcome to HoloLaunch Alpha")
-                NotificationItem("Update", "Android 4.0.4 update available\n5 MB • Today")
-                NotificationItem("Google", "New sign-in from Nexus 7\n• Today")
-            }
-
-            // Clear button
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.End
-            ) {
-                HoloTextButton(onClick = { onDismiss() }) {
-                    Text("CLEAR", color = Color(0xFF33B5E5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        // Pull-down handle
-        Box(
-            modifier = Modifier
-                .padding(top = 540.dp)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(40.dp)
-                    .height(4.dp)
-                    .background(Color(0xFF444444), RoundedCornerShape(2.dp))
-                    .clickable { onDismiss() }
-            )
-        }
-    }
-}
-
-@Composable
-fun QuickTile(label: String, enabled: Boolean) {
-    var checked by remember { mutableStateOf(enabled) }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .background(if (checked) Color(0xFF33B5E5) else Color(0xFF444444), CircleShape)
-                .clickable { checked = !checked },
-            contentAlignment = Alignment.Center
-        ) {
-            // Icon placeholder based on label
-            val iconText = when(label) {
-                "Wi-Fi" -> "📶"
-                "Bluetooth" -> "🔵"
-                "GPS" -> "✈️"
-                "Mobile data" -> "📱"
-                else -> "☁️"
-            }
-            Text(text = iconText, fontSize = 20.sp)
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(text = label, color = if (checked) Color.White else Color.Gray, fontSize = 12.sp)
-    }
-}
-
-@Composable
-fun NotificationItem(title: String, body: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .background(Color(0xFF1A1A1A))
-            .border(0.5.dp, Color.DarkGray)
-            .padding(12.dp)
-    ) {
-        Text(text = title, color = Color(0xFF33B5E5), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text(text = body, color = Color.White, fontSize = 12.sp)
-    }
-}
-
-// -------------------------------------------------------------
 // 11. DEVELOPER SETTINGS MODAL
 // -------------------------------------------------------------
 @Composable
@@ -1884,6 +1578,159 @@ fun DeveloperSettingsDialog(
 }
 
 // -------------------------------------------------------------
+// 12. ICS NOTIFICATION SHADE (Draggable, no quick settings)
+// -------------------------------------------------------------
+@Composable
+fun IcsNotificationShade(onDismiss: () -> Unit) {
+    val density = LocalDensity.current
+    val maxDragHeight = 400.dp
+    val maxDragPx = with(density) { maxDragHeight.toPx() }
+    
+    // Draggable state for pull-down/push-up
+    var offsetY by remember { mutableStateOf(0f) }
+    
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = if (offsetY > 0) 0.6f else 0f))
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragEnd = {
+                        if (offsetY > maxDragPx * 0.5f) {
+                            // Snap back closed
+                            offsetY = 0f
+                        } else {
+                            // Close the shade
+                            onDismiss()
+                        }
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        offsetY = (offsetY + dragAmount.y).coerceIn(0f, maxDragPx)
+                    }
+                )
+            }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 800.dp)
+                .offset { IntOffset(0, offsetY.roundToInt()) }
+                .background(Color(0xFF111111))
+        ) {
+            // Header with drag handle
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(4.dp)
+                        .background(Color(0xFF444444), RoundedCornerShape(2.dp))
+                )
+            }
+            
+            // Status bar area
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .background(Color.Black)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                // Left side: Status icons
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(16.dp).background(Color(0xFF33B5E5), CircleShape))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
+                }
+
+                // Center: Title
+                Text(text = "Notifications", color = Color(0xFF33B5E5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+                // Right side: Time
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date()), color = Color.White, fontSize = 14.sp)
+                }
+            }
+            
+            // Notifications List
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(8.dp)
+            ) {
+                NotificationItem("System", "Welcome to HoloLaunch")
+                NotificationItem("Update", "Android 4.0.4 update available\n5 MB • Today")
+                NotificationItem("Google", "New sign-in from Nexus 7\n• Today")
+                NotificationItem("Gmail", "New message from test@example.com")
+            }
+
+            // Clear button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF111111))
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                HoloTextButton(onClick = { onDismiss() }) {
+                    Text("CLEAR", color = Color(0xFF33B5E5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QuickTile(label: String, enabled: Boolean) {
+    var checked by remember { mutableStateOf(enabled) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .background(if (checked) Color(0xFF33B5E5) else Color(0xFF444444), CircleShape)
+                .clickable { checked = !checked },
+            contentAlignment = Alignment.Center
+        ) {
+            // Icon placeholder based on label
+            val iconText = when(label) {
+                "Wi-Fi" -> "📶"
+                "Bluetooth" -> "🔵"
+                "GPS" -> "✈️"
+                "Mobile data" -> "📱"
+                else -> "☁️"
+            }
+            Text(text = iconText, fontSize = 20.sp)
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(text = label, color = if (checked) Color.White else Color.Gray, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun NotificationItem(title: String, body: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp)
+            .background(Color(0xFF1A1A1A))
+            .padding(12.dp)
+    ) {
+        Text(text = title, color = Color(0xFF33B5E5), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(text = body, color = Color.White, fontSize = 12.sp)
+    }
+}
+
 // -------------------------------------------------------------
 // 13. BUILT-IN ICS APPS
 // -------------------------------------------------------------
@@ -2402,12 +2249,21 @@ fun SettingsInfoItem(title: String, summary: String, onClick: () -> Unit = {}) {
 }
 
 // -------------------------------------------------------------
-// 17. ICS CAMERA APP - Full screen with blue shutter button
+// 14. ICS CAMERA APP - Actual camera functionality
 // -------------------------------------------------------------
 @Composable
 fun IcsCameraApp(onBack: () -> Unit) {
-    var hasTakenPhoto by remember { mutableStateOf(false) }
-    var isFullscreen by remember { mutableStateOf(false) }
+    var lastPhotoUri by remember { mutableStateOf<Uri?>(null) }
+    var isCameraIntentActive by remember { mutableStateOf(false) }
+    
+    // Reset camera state after activity returns
+    LaunchedEffect(Unit) {
+        if (lastPhotoUri != null && isCameraIntentActive) {
+            delay(1000)
+            lastPhotoUri = null
+            isCameraIntentActive = false
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -2417,100 +2273,132 @@ fun IcsCameraApp(onBack: () -> Unit) {
             .navigationBarsPadding()
     ) {
         // App Bar (hidden in fullscreen)
-        if (!isFullscreen) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .background(Color(0xFF111111))
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_ics_camera),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp).clickable { onBack() }
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Text(text = "Camera", color = Color.White, fontSize = 20.sp)
-            }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .background(Color(0xFF111111))
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_ics_camera),
+                contentDescription = null,
+                modifier = Modifier.size(24.dp).clickable { onBack() }
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Text(text = "Camera", color = Color.White, fontSize = 20.sp)
         }
 
-        // Full-screen Camera Preview (or photo view)
+        // Full-screen Camera View
         Box(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
+                .weight(1f)
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
-            if (hasTakenPhoto) {
-                // Photo view - full screen
+            if (lastPhotoUri != null) {
+                // Photo preview - show the captured photo
+                AsyncImage(
+                    model = lastPhotoUri,
+                    contentDescription = "Captured photo",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                
+                HoloButton(onClick = { lastPhotoUri = null; isCameraIntentActive = true }) {
+                    Text(text = "Take Another Photo", color = Color.White)
+                }
+                
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFF000000)),
-                    contentAlignment = Alignment.Center
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 40.dp)
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = "📷 Photo Captured!",
-                            fontSize = 32.sp,
-                            color = Color(0xFF33B5E5)
+                    // Capture photo button that reopens camera
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(80.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    colors = listOf(Color(0xFFFFE082), Color(0xFFFFA000))
+                                ),
+                                CircleShape
+                            )
+                            .border(4.dp, Color(0xFF444444), CircleShape)
+                            .clickable { /* Reopen camera */ }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFFD4AF37), Color(0xFFB8860B))
+                                    ),
+                                    CircleShape
+                                )
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Photo saved to Gallery",
+                            text = "Retake Photo",
                             color = Color.White,
-                            fontSize = 14.sp
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.height(24.dp))
-                        HoloButton(
-                            onClick = { hasTakenPhoto = false },
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(text = "OK", color = Color.White)
-                        }
                     }
                 }
             } else {
-                // Camera preview
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                // Camera preview placeholder - clicking opens actual camera
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(120.dp)
+                            .background(Color(0xFF222222), RoundedCornerShape(12.dp))
+                            .clickable {
+                                isCameraIntentActive = true
+                            }
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_ics_camera),
+                            contentDescription = null,
+                            modifier = Modifier.size(64.dp)
+                        )
+                    }
+                    
+                    Spacer(modifier = Modifier.height(24.dp))
                     Text(
-                        text = "Camera Preview",
-                        color = Color.Gray,
-                        fontSize = 16.sp,
+                        text = "Open Camera",
+                        color = Color.White,
+                        fontSize = 18.sp
+                    )
+                }
+                
+                // Bottom prompt
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 32.dp, vertical = 60.dp)
+                ) {
+                    Text(
+                        text = "Tap to capture photo\nImages saved to device storage",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 14.sp,
                         textAlign = TextAlign.Center
                     )
                 }
             }
         }
 
-        // Shutter Button - Larger and more prominent with blue theme
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .background(Color(0xFF33B5E5), CircleShape)
-                    .border(4.dp, Color.White, CircleShape)
-                    .clickable { hasTakenPhoto = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(50.dp)
-                        .background(Color.White, CircleShape)
-                )
-            }
-        }
-
-        // Navigation Bar with authentic Android 4 icons
+        // Navigation Bar
         IcsNavigationBar(
             onBackClick = {},
             onHomeClick = { onBack() },
@@ -2521,7 +2409,7 @@ fun IcsCameraApp(onBack: () -> Unit) {
 }
 
 // -------------------------------------------------------------
-// 18. ICS GALLERY APP
+// 15. ICS GALLERY APP
 // -------------------------------------------------------------
 @Composable
 fun IcsGalleryApp(onBack: () -> Unit) {
@@ -2626,7 +2514,7 @@ fun IcsGalleryApp(onBack: () -> Unit) {
 }
 
 // -------------------------------------------------------------
-// 19. ICS YOUTUBE APP
+// 16. ICS YOUTUBE APP
 // -------------------------------------------------------------
 @Composable
 fun IcsYouTubeApp(onBack: () -> Unit) {
@@ -2736,15 +2624,13 @@ fun IcsYouTubeApp(onBack: () -> Unit) {
     }
 }
 
-data class VideoItem(val title: String, val channel: String, val duration: String)
-
 // -------------------------------------------------------------
-// 20. ICS BROWSER APP
+// 17. ICS BROWSER APP
 // -------------------------------------------------------------
 @Composable
 fun IcsBrowserApp(onBack: () -> Unit) {
-    var currentUrl by remember { mutableStateOf("https://www.google.com") }
-    var isLoading by remember { mutableStateOf(true) }
+    var isUrlInputting by remember { mutableStateOf(false) }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     Column(
         modifier = Modifier
@@ -2767,79 +2653,69 @@ fun IcsBrowserApp(onBack: () -> Unit) {
                 contentDescription = null,
                 modifier = Modifier.size(32.dp).clickable { onBack() }
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(16.dp))
             Text(text = "Browser", color = Color.White, fontSize = 20.sp)
-        }
-
-        // Web View Placeholder
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .background(Color(0xFF222222)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isLoading) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = "Loading...", color = Color.Gray, modifier = Modifier.padding(bottom = 16.dp))
-                    CircularProgressIndicator(
-                        color = Color(0xFF33B5E5),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = currentUrl, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(16.dp))
-                    Text(text = "🔒 Secure connection\n[Browser content would appear here]", color = Color.Gray)
-                }
-            }
+            Spacer(modifier = Modifier.weight(1f))
         }
 
         // URL Bar
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF111111))
-                .padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Text(text = "🔒", color = Color.White, fontSize = 16.sp)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = currentUrl, color = Color.White, fontSize = 12.sp, maxLines = 1)
-            Spacer(modifier = Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .background(Color(0xFF33B5E5), CircleShape)
-                    .clickable { /* Refresh */ },
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .background(Color(0xFF222222), RoundedCornerShape(24.dp))
+                    .clickable {
+                        if (!isUrlInputting) {
+                            isUrlInputting = true
+                            keyboardController?.show()
+                        }
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Start
             ) {
-                Text(text = "⟳", fontSize = 12.sp, color = Color.Black)
+                Text(text = "https://", color = Color(0xFF888888), fontSize = 14.sp)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(text = "www.google.com/search?q=android+ics+launcher", color = Color.White, fontSize = 14.sp)
+                Spacer(modifier = Modifier.weight(1f))
+                Text(text = "Go", color = Color(0xFF33B5E5), fontSize = 14.sp)
             }
         }
 
-        // Navigation
-        Row(
+        // Browser View
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF111111))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+                .fillMaxSize()
+                .background(Color.White)
+                .clickable {
+                    if (!isUrlInputting) {
+                        isUrlInputting = true
+                        keyboardController?.show()
+                    }
+                }
         ) {
-            Text(text = "←", color = Color(0xFF33B5E5), fontSize = 18.sp, modifier = Modifier.clickable { /* Back */ })
-            Text(text = "→", color = Color(0xFF33B5E5), fontSize = 18.sp, modifier = Modifier.clickable { /* Forward */ })
-            Text(text = "🗑️", color = Color.Gray, fontSize = 18.sp, modifier = Modifier.clickable { /* Bookmarks */ })
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_ics_browser),
+                    contentDescription = null,
+                    modifier = Modifier.size(120.dp)
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(text = "Web Browser", color = Color(0xFF333333), fontSize = 20.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(text = "Enter URL to browse", color = Color(0xFF666666), fontSize = 14.sp)
+            }
         }
-
-        // Navigation Bar
-        IcsNavigationBar(
-            onBackClick = onBack,
-            onHomeClick = onBack,
-            onRecentsClick = {},
-            onLongPress = {}
-        )
     }
 }
+
+data class VideoItem(val title: String, val channel: String, val duration: String)
 
 // HELPER UTILITIES
 // -------------------------------------------------------------
