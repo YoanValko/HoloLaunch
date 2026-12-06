@@ -40,6 +40,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.runtime.*
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,6 +137,16 @@ fun HoloSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
                 .size(24.dp)
                 .background(Color.White, RoundedCornerShape(12.dp))
         )
+    }
+}
+
+@Composable
+fun HoloTextButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier.clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
     }
 }
 
@@ -1496,70 +1510,84 @@ fun GoogleAppsFolderDialog(onDismiss: () -> Unit) {
 @Composable
 fun IcsNotificationShade(onDismiss: () -> Unit) {
     var visible by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
     LaunchedEffect(Unit) {
         visible = true
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.6f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { onDismiss() }
-            )
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandVertically(animationSpec = tween(300, easing = FastOutSlowInEasing)),
+        exit = shrinkVertically(animationSpec = tween(200))
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.9f)
-                .background(Color(0xFF111111))
-                .clickable(enabled = false) {} // Don't propagate clicks
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.6f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { 
+                        scope.launch {
+                            visible = false
+                            delay(200)
+                            onDismiss()
+                        }
+                    }
+                )
         ) {
-            // Top Bar with Status Icons (ICS style)
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .background(Color.Black)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .fillMaxHeight(0.9f)
+                    .background(Color(0xFF111111))
+                    .clickable(enabled = false) {} // Don't propagate clicks
             ) {
-                // Left side: Status icons
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(16.dp).background(Color(0xFF33B5E5), CircleShape))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
+                // Top Bar with Status Icons (ICS style)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .background(Color.Black)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Left side: Status icons
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(16.dp).background(Color(0xFF33B5E5), CircleShape))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape))
+                    }
+
+                    // Center: Title
+                    Text(text = "Notifications", color = Color(0xFF33B5E5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+                    // Right side: Time
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(text = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date()), color = Color.White, fontSize = 14.sp)
+                        Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape).padding(2.dp))
+                    }
                 }
 
-                // Center: Title
-                Text(text = "Notifications", color = Color(0xFF33B5E5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-
-                // Right side: Time
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date()), color = Color.White, fontSize = 14.sp)
-                    Box(modifier = Modifier.size(16.dp).background(Color.Gray, CircleShape).padding(2.dp))
-                }
-            }
-
-            // Quick Settings (ICS 4.0 style - minimal)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(80.dp)
-                    .background(Color(0xFF222222))
-                    .padding(8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(horizontalArrangement = Arrangement.SpaceEvenly) {
-                    QuickTile("Wi-Fi", true)
-                    QuickTile("Bluetooth", false)
-                    QuickTile("GPS", true)
-                    QuickTile("Mobile data", true)
+                // Quick Settings (ICS 4.0 style - minimal)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(80.dp)
+                        .background(Color(0xFF222222))
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(horizontalArrangement = Arrangement.SpaceEvenly) {
+                        QuickTile("Wi-Fi", true)
+                        QuickTile("Bluetooth", false)
+                        QuickTile("GPS", true)
+                        QuickTile("Mobile data", true)
+                    }
                 }
             }
 
@@ -1568,7 +1596,7 @@ fun IcsNotificationShade(onDismiss: () -> Unit) {
             // Notifications List
             Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(8.dp)
             ) {
@@ -1584,7 +1612,7 @@ fun IcsNotificationShade(onDismiss: () -> Unit) {
                     .padding(8.dp),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = { onDismiss() }) {
+                HoloTextButton(onClick = { onDismiss() }) {
                     Text("CLEAR", color = Color(0xFF33B5E5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -1593,11 +1621,9 @@ fun IcsNotificationShade(onDismiss: () -> Unit) {
         // Pull-down handle
         Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = 540.dp)
-                .fillMaxWidth()
-                .height(24.dp),
-            contentAlignment = Alignment.Center
+                .padding(top = 540.dp)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter
         ) {
             Box(
                 modifier = Modifier
@@ -2230,7 +2256,7 @@ fun SettingsToggleItem(title: String, initialValue: Boolean) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text = title, color = Color.White, fontSize = 18.sp)
-        Switch(checked = checked, onCheckedChange = { checked = it })
+        HoloSwitch(checked = checked, onCheckedChange = { checked = it })
     }
     HoloDivider(color = Color(0xFF222222), thickness = 0.5.dp)
 }
@@ -2247,11 +2273,12 @@ fun SettingsInfoItem(title: String, summary: String, onClick: () -> Unit = {}) {
 }
 
 // -------------------------------------------------------------
-// 17. ICS CAMERA APP
+// 17. ICS CAMERA APP - Full screen with blue shutter button
 // -------------------------------------------------------------
 @Composable
 fun IcsCameraApp(onBack: () -> Unit) {
     var hasTakenPhoto by remember { mutableStateOf(false) }
+    var isFullscreen by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -2260,97 +2287,95 @@ fun IcsCameraApp(onBack: () -> Unit) {
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // App Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .background(Color(0xFF111111))
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Canvas(modifier = Modifier.size(24.dp)) {
-                val w = size.width
-                val h = size.height
-                // ICS Camera icon - simplified shutter
-                drawCircle(color = Color.White, radius = w * 0.25f, center = Offset(w * 0.5f, h * 0.5f))
-                drawCircle(color = Color(0xFF33B5E5), radius = w * 0.15f, center = Offset(w * 0.5f, h * 0.5f))
+        // App Bar (hidden in fullscreen)
+        if (!isFullscreen) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(Color(0xFF111111))
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_ics_camera),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp).clickable { onBack() }
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(text = "Camera", color = Color.White, fontSize = 20.sp)
             }
-            Spacer(modifier = Modifier.width(16.dp))
-            Text(text = "Camera", color = Color.White, fontSize = 20.sp)
         }
 
-        // Camera Preview / Photo Display
+        // Full-screen Camera Preview (or photo view)
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(Color(0xDD000000)),
+                .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
             if (hasTakenPhoto) {
-                // Photo placeholder
+                // Photo view - full screen
                 Box(
                     modifier = Modifier
-                        .size(200.dp)
-                        .background(Color(0xFF333333)),
+                        .fillMaxSize()
+                        .background(Color(0xFF000000)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "Photo saved to Gallery", color = Color(0xFF33B5E5), fontSize = 14.sp)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "📷 Photo Captured!",
+                            fontSize = 32.sp,
+                            color = Color(0xFF33B5E5)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Photo saved to Gallery",
+                            color = Color.White,
+                            fontSize = 14.sp
+                        )
+                        Spacer(modifier = Modifier.height(24.dp))
+                        HoloButton(
+                            onClick = { hasTakenPhoto = false },
+                            modifier = Modifier.padding(16.dp)
+                        ) {
+                            Text(text = "OK", color = Color.White)
+                        }
+                    }
                 }
             } else {
-                // Camera preview placeholder
-                Text(
-                    text = "Camera Preview\n(Connect to actual camera API for real preview)",
-                    textAlign = TextAlign.Center,
-                    color = Color.Gray,
-                    fontSize = 16.sp
-                )
+                // Camera preview
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Camera Preview",
+                        color = Color.Gray,
+                        fontSize = 16.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
 
-        // Camera Controls - ICS Holo design with radial menu
+        // Shutter Button - Larger and more prominent with blue theme
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
-                .padding(16.dp),
+                .padding(bottom = 24.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Radial menu is integrated into the camera preview area
-            Canvas(modifier = Modifier.size(160.dp)) {
-                val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = size.width / 2f - 25.dp.toPx()
-                
-                // Draw the arc
-                val strokeWidth = 36.dp.toPx()
-                drawArc(
-                    color = Color(0x88333333),
-                    startAngle = 135f,
-                    sweepAngle = 90f,
-                    useCenter = false,
-                    style = Stroke(strokeWidth),
-                    topLeft = Offset(0f, 0f),
-                    size = size
-                )
-                
-                // Center shutter button
-                val shutter = 20.dp.toPx()
-                drawCircle(Color(0xFFCC0000), radius = shutter, center = center)
-                drawCircle(Color.White, radius = shutter * 0.6f, center = center)
-            }
-            
-            // Shutter button is the center element
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .background(Color(0xFFCC0000), CircleShape)
+                    .size(80.dp)
+                    .background(Color(0xFF33B5E5), CircleShape)
+                    .border(4.dp, Color.White, CircleShape)
                     .clickable { hasTakenPhoto = true },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(50.dp)
                         .background(Color.White, CircleShape)
                 )
             }
@@ -2358,7 +2383,7 @@ fun IcsCameraApp(onBack: () -> Unit) {
 
         // Navigation Bar with authentic Android 4 icons
         IcsNavigationBar(
-            onBackClick = onBack,
+            onBackClick = {},
             onHomeClick = { onBack() },
             onRecentsClick = {},
             onLongPress = {}
