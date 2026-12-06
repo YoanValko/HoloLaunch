@@ -60,6 +60,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
@@ -218,6 +219,7 @@ fun HoloIcsLauncherTheme(content: @Composable () -> Unit) {
 @Composable
 fun HoloLauncherRoot() {
     val context = LocalContext.current
+    val packageManager = context.packageManager
     var activeScreen by remember { mutableStateOf(ActiveScreen.HOME) }
     var wallpaperMode by remember { mutableStateOf(WallpaperMode.PHASE_BEAM) }
     var showAnalogClock by remember { mutableStateOf(true) }
@@ -344,7 +346,8 @@ fun HoloLauncherRoot() {
                             onOpenNotificationShade = { isNotificationShadeOpen = true },
                             isNotificationShadeOpen = isNotificationShadeOpen,
                             onBack = { isNotificationShadeOpen = false },
-                            onHome = { isNotificationShadeOpen = false; activeScreen = ActiveScreen.HOME }
+                            onHome = { isNotificationShadeOpen = false; activeScreen = ActiveScreen.HOME },
+                            packageManager = packageManager
                         )
                     }
                 }
@@ -599,9 +602,52 @@ fun IcsHomeScreen(
     onOpenNotificationShade: () -> Unit,
     isNotificationShadeOpen: Boolean,
     onBack: () -> Unit,
-    onHome: () -> Unit
+    onHome: () -> Unit,
+    packageManager: PackageManager
 ) {
     val context = LocalContext.current
+
+    // Multiple home screen pages
+    val homePages = remember {
+        listOf(
+            listOf(
+                Triple("Camera", R.drawable.ic_ics_camera, "camera"),
+                Triple("Gallery", R.drawable.ic_ics_gallery, "gallery"),
+                Triple("Music", R.drawable.ic_ics_music, "music"),
+                Triple("Maps", R.drawable.ic_ics_maps, "maps"),
+                Triple("YouTube", R.drawable.ic_ics_youtube, "youtube"),
+                Triple("Settings", R.drawable.ic_ics_settings, "settings"),
+                Triple("Browser", R.drawable.ic_ics_browser, "browser"),
+                Triple("Calculator", R.drawable.ic_ics_calculator, "calculator")
+            ),
+            listOf(
+                Triple("Phone", R.drawable.ic_ics_phone, "phone"),
+                Triple("Email", R.drawable.ic_ics_email, "email"),
+                Triple("Downloads", R.drawable.ic_ics_downloads, "downloads"),
+                Triple("News", R.drawable.ic_ics_news_weather, "news"),
+                Triple("Clock", R.drawable.ic_ics_clock, "clock"),
+                Triple("Calendar", R.drawable.ic_ics_calendar, "calendar"),
+                Triple("Places", R.drawable.ic_ics_places, "places"),
+                Triple("Gmail", R.drawable.ic_ics_gmail, "gmail")
+            ),
+            listOf(
+                Triple("Earth", R.drawable.ic_ics_earth, "earth"),
+                Triple("Market", R.drawable.ic_ics_market, "market"),
+                Triple("Google+", R.drawable.ic_ics_google_plus, "google"),
+                Triple("Gallery", R.drawable.ic_ics_gallery, "gallery"),
+                Triple("Music", R.drawable.ic_ics_music, "music"),
+                Triple("Downloads", R.drawable.ic_ics_downloads, "downloads"),
+                Triple("Maps", R.drawable.ic_ics_maps, "maps"),
+                Triple("Clock", R.drawable.ic_ics_clock, "clock")
+            )
+        )
+    }
+    
+    var currentPage by remember { mutableStateOf(0) }
+    val pageIndicatorWidth = 240.dp
+    val iconSize = 80.dp
+    val horizontalSpacing = 8.dp
+    val columns = 4
 
     Column(
         modifier = Modifier
@@ -631,59 +677,131 @@ fun IcsHomeScreen(
             }
         )
 
-        // MIDDLE: Desktop Area (Analog Clock + Desktop Icons)
+        // MIDDLE: Desktop Area with horizontal pages
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
         ) {
-            // Analog Clock Widget in the Center of Desktop
-            if (showAnalogClock) {
-                Box(
+            // Page indicator dots
+            if (homePages.size > 1) {
+                Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 28.dp)
-                        .size(160.dp)
-                        .clickable {
-                            val clockIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS)
-                            tryLaunch(context, clockIntent, "Clock app not found")
-                        },
-                    contentAlignment = Alignment.Center
+                        .offset(y = 540.dp),
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    IcsAnalogClockWidget()
+                    repeat(homePages.size) { index ->
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .padding(horizontal = 4.dp)
+                                .background(
+                                    if (index == currentPage) Color(0xFF33B5E5) else Color.Gray.copy(alpha = 0.5f),
+                                    CircleShape
+                                )
+                        )
+                    }
                 }
             }
 
-            // Camera shortcut (Bottom-left of desktop, exactly as in screenshot)
-            Box(
+            // App pages with horizontal scroll
+            Row(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(bottom = 24.dp, start = 8.dp)
+                    .fillMaxSize()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(top = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)
             ) {
-                HomeScreenIcon(
-                    label = "Camera",
-                    iconRes = R.drawable.ic_ics_camera,
-                    onClick = {
-                        val intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-                        tryLaunch(context, intent, "Camera not found")
-                    }
-                )
-            }
+                homePages.forEachIndexed { pageIndex, pageIcons ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(pageIndicatorWidth)
+                    ) {
+                        // Analog Clock in center of first page
+                        if (pageIndex == 0 && showAnalogClock) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterHorizontally)
+                                    .size(160.dp)
+                                    .clickable {
+                                        val clockIntent = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+                                        tryLaunch(context, clockIntent, "Clock app not found")
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                IcsAnalogClockWidget()
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
 
-            // Google Apps Folder shortcut (Bottom-right of desktop, exactly as in screenshot)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 24.dp, end = 8.dp)
-            ) {
-                HomeScreenIcon(
-                    label = "Google Apps",
-                    customContent = {
-                        IcsFolderStackIcon()
-                    },
-                    onClick = onOpenGoogleFolder
-                )
+                        // Home screen icons in 4-column grid
+                        var count = 0
+                        for (i in pageIcons.indices) {
+                            val (label, iconRes, _) = pageIcons[i]
+                            
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clickable { 
+                                        when(label) {
+                                            "Camera" -> {
+                                                val intent = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                                                tryLaunch(context, intent, "Camera not found")
+                                            }
+                                            "Gallery" -> onOpenDrawer()
+                                            "Music" -> {
+                                                val intent = Intent(Intent.ACTION_VIEW)
+                                                tryLaunch(context, intent, "Music player not found")
+                                            }
+                                            "Maps" -> {
+                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
+                                                tryLaunch(context, intent, "Maps not found")
+                                            }
+                                            "Settings" -> onOpenDrawer()
+                                            "Browser" -> onOpenDrawer()
+                                            "Calculator" -> onOpenDrawer()
+                                            "Phone" -> onOpenDrawer()
+                                            "Email" -> {
+                                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                }
+                                                tryLaunch(context, intent, "Email client not found")
+                                            }
+                                            else -> tryLaunch(context, Intent(Intent.ACTION_MAIN), "App not found")
+                                        }
+                                    }
+                            ) {
+                                if (i % columns != 0) Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier.size(72.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = iconRes),
+                                        contentDescription = label,
+                                        modifier = Modifier.size(64.dp)
+                                    )
+                                }
+                                Text(
+                                    text = label,
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.width(64.dp)
+                                )
+                            }
+                            
+                            if (count % columns == 3 && i < pageIcons.size - 1) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                            }
+                            count++
+                        }
+                    }
+                }
             }
         }
 
