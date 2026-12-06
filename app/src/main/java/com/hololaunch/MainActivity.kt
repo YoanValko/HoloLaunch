@@ -67,9 +67,15 @@ data class AppEntry(
     val icsIconResId: Int? = null
 )
 
-enum class WallpaperMode {
-    PHASE_BEAM,
-    SPECTRUM_BEAMS
+enum class ActiveScreen {
+    HOME,
+    DRAWER,
+    SETTINGS,
+    CALCULATOR,
+    PHONE_DIALER,
+    IN_CALL,
+    BEAM,
+    BROWSER
 }
 
 class MainActivity : ComponentActivity() {
@@ -1466,7 +1472,7 @@ fun matchIcsIcon(label: String, pkg: String): Int? {
         l.contains("calculator") || p.contains("calculator") -> R.drawable.ic_ics_calculator
         l.contains("calendar") || p.contains("calendar") -> R.drawable.ic_ics_calendar
         l.contains("clock") || p.contains("deskclock") || p.contains("alarm") -> R.drawable.ic_ics_clock
-        l.contains("gallery") || l.contains("photos") -> R.drawable.ic_ics_gallery
+        l.contains("gallery") || l.contains("photos") || p.contains("gallery") -> R.drawable.ic_ics_gallery
         l.contains("gmail") || p.contains("gm") -> R.drawable.ic_ics_gmail
         l.contains("email") || l.contains("mail") -> R.drawable.ic_ics_email
         l.contains("map") || p.contains("maps") -> R.drawable.ic_ics_maps
@@ -1475,7 +1481,12 @@ fun matchIcsIcon(label: String, pkg: String): Int? {
         l.contains("setting") || p.contains("settings") -> R.drawable.ic_ics_settings
         l.contains("download") -> R.drawable.ic_ics_downloads
         l.contains("youtube") -> R.drawable.ic_ics_youtube
+        l.contains("earth") || p.contains("earth") -> R.drawable.ic_ics_earth
+        l.contains("navigation") || p.contains("maps") && l.contains("navigation") -> R.drawable.ic_ics_navigation
+        l.contains("news") || l.contains("weather") -> R.drawable.ic_ics_news_weather
+        l.contains("place") || p.contains("places") -> R.drawable.ic_ics_places
         l.contains("google") -> R.drawable.ic_ics_google
+        l.contains("plus") || p.contains("plus") -> R.drawable.ic_ics_google_plus
         else -> null
     }
 }
