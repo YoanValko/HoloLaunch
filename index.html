@@ -3,15 +3,154 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HoloLaunch - Retro Modern Android</title>
+    <title>HoloLaunch - Android 4.0.4 for Modern Android</title>
     <style>
-        body { font-family: sans-serif; text-align: center; background-color: #111; color: #eee; }
-        h1 { color: #33b5e5; }
+        :root {
+            --holo-blue: #33b5e5;
+            --holo-dark: #001020;
+            --holo-darker: #000511;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Roboto", "Segoe UI", sans-serif;
+        }
+        body {
+            background: linear-gradient(180deg, #001020 0%, #002540 50%, #000511 100%);
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+        }
+        .container {
+            max-width: 680px;
+            background: rgba(0, 0, 0, 0.65);
+            border: 1px solid rgba(51, 181, 229, 0.35);
+            border-radius: 16px;
+            padding: 40px 32px;
+            box-shadow: 0 0 30px rgba(51, 181, 229, 0.2);
+            backdrop-filter: blur(8px);
+        }
+        .badge {
+            display: inline-block;
+            background: rgba(51, 181, 229, 0.15);
+            color: var(--holo-blue);
+            border: 1px solid var(--holo-blue);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+        h1 {
+            color: #ffffff;
+            font-size: 2.8rem;
+            margin-bottom: 12px;
+            letter-spacing: -0.5px;
+        }
+        h1 span {
+            color: var(--holo-blue);
+        }
+        p {
+            color: #b0c4de;
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 28px;
+        }
+        .features {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 36px;
+            text-align: left;
+        }
+        .feature-card {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(51, 181, 229, 0.2);
+            border-radius: 10px;
+            padding: 16px;
+        }
+        .feature-card h3 {
+            color: var(--holo-blue);
+            font-size: 1rem;
+            margin-bottom: 6px;
+        }
+        .feature-card p {
+            font-size: 0.9rem;
+            color: #a0aec0;
+            margin: 0;
+        }
+        .actions {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .btn {
+            display: inline-block;
+            padding: 14px 28px;
+            font-size: 1rem;
+            font-weight: 600;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+        .btn-primary {
+            background: var(--holo-blue);
+            color: #000;
+        }
+        .btn-primary:hover {
+            background: #229bc7;
+            box-shadow: 0 0 15px rgba(51, 181, 229, 0.5);
+        }
+        .btn-secondary {
+            border: 1px solid var(--holo-blue);
+            color: var(--holo-blue);
+        }
+        .btn-secondary:hover {
+            background: rgba(51, 181, 229, 0.1);
+        }
+        footer {
+            margin-top: 32px;
+            color: #5a738e;
+            font-size: 0.85rem;
+        }
     </style>
 </head>
 <body>
-    <h1>HoloLaunch</h1>
-    <p>Bringing the ICS aesthetic to modern Android.</p>
-    <a href="https://github.com/YoanValko/HoloLaunch" style="color: #33b5e5;">View on GitHub</a>
+    <div class="container">
+        <span class="badge">v1.0-alpha Available</span>
+        <h1>Holo<span>Launch</span></h1>
+        <p>A faithful recreation of the classic Android 4.0.4 Ice Cream Sandwich experience built for modern Android devices.</p>
+
+        <div class="features">
+            <div class="feature-card">
+                <h3>🌌 Live Wallpaper</h3>
+                <p>Signature ambient floating blue bokeh particle animation running smoothly at 60/120fps.</p>
+            </div>
+            <div class="feature-card">
+                <h3>📱 Full App Drawer</h3>
+                <p>Native app grid querying your installed packages with high-res icon extraction and instant launch.</p>
+            </div>
+            <div class="feature-card">
+                <h3>📞 ICS Dock</h3>
+                <p>Quick access shortcuts for Dialer, People/Contacts, and Browser.</p>
+            </div>
+        </div>
+
+        <div class="actions">
+            <a href="https://github.com/YoanValko/HoloLaunch/releases/download/v1.0-alpha/app-debug.apk" class="btn btn-primary">Download APK</a>
+            <a href="https://github.com/YoanValko/HoloLaunch" class="btn btn-secondary">View on GitHub</a>
+        </div>
+    </div>
+    <footer>
+        HoloLaunch &bull; Open Source under Apache 2.0
+    </footer>
 </body>
 </html>
